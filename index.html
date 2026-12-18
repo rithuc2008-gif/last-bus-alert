@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Last Bus Alert</title>
+<style>
+  :root {
+    --accent: #22d3ee;
+    --accent2: #a78bfa;
+    --ok: #34d399;
+    --warn: #fb7185;
+    --text: #f8fafc;
+    --muted: #cbd5e1;
+    --glass: rgba(255, 255, 255, 0.10);
+    --glass-border: rgba(255, 255, 255, 0.22);
+  }
+
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: "Segoe UI", Tahoma, sans-serif;
+  }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 20px;
+    color: var(--text);
+    background: linear-gradient(-45deg, #0f0c29, #302b63, #0b5d7a, #24243e);
+    background-size: 400% 400%;
+    animation: bgmove 14s ease infinite;
+    overflow-x: hidden;
+  }
+
+  @keyframes bgmove {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+
+  .app {
+    width: 100%;
+    max-width: 440px;
+    position: relative;
+    z-index: 1;
+  }
+
+  .glass {
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-radius: 24px;
+    padding: 18px;
+    margin-bottom: 16px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
+  }
+
+  .top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+
+  .top h1 {
+    font-size: 24px;
+    font-weight: 800;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .top p {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  .clock {
+    font-size: 13px;
+    font-weight: 700;
+    padding: 6px 12px;
+    border-radius: 20px;
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
+  }
+
+  .route-row {
+    display: flex;
+    gap: 10px;
+  }
+
+  select {
+    flex: 1;
+    padding: 13px;
+    font-size: 15px;
+    font-weight: 600;
+    color: #fff;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid var(--glass-border);
+    border-radius: 14px;
+    outline: none;
+  }
+
+  select option {
+    color: #000;
+  }
+
+  .ring-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 22px 18px;
+  }
+
+  .chip {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 14px;
+    border-radius: 20px;
+    background: rgba(52, 211, 153, 0.18);
+    color: var(--ok);
+    border: 1px solid var(--ok);
+    margin-bottom: 14px;
+  }
+
+  .chip.urgent {
+    background: rgba(251, 113, 133, 0.2);
+    color: var(--warn);
+    border-color: var(--warn);
+    animation: pulse 1s infinite;
+  }
+
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(251, 113, 133, 0.7); }
+    100% { box-shadow: 0 0 0 14px rgba(251, 113, 133, 0); }
+  }
+
+  .ring {
+    position: relative;
+    width: 210px;
+    height: 210px;
+  }
+
+  .ring svg {
+    transform: rotate(-90deg);
+  }
+
+  .ring circle {
+    fill: none;
+    stroke-width: 12;
+    stroke-linecap: round;
+  }
+
+  .ring .bg {
+    stroke: rgba(255, 255, 255, 0.12);
+  }
+
+  .ring .fg {
+    stroke: url(#grad);
+    stroke-dasharray: 565.5;
+    stroke-dashoffset: 565.5;
+    transition: stroke-dashoffset 0.9s linear;
+  }
+
+  .ring .center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .center small {
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  .center .big {
+    font-size: 40px;
+    font-weight: 800;
+    margin: 4px 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .center .at {
+    font-size: 13px;
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  .road {
+    position: relative;
+    height: 36px;
+    margin-top: 18px;
+    border-bottom: 3px dashed rgba(255, 255, 255, 0.35);
+    overflow: hidden;
+    width: 100%;
+  }
+
+  .road .bus {
+    position: absolute;
+    bottom: 2px;
+    font-size: 28px;
+    animation: drive 6s linear infinite;
+  }
+
+  @keyframes drive {
+    0% { left: -40px; }
+    100% { left: 100%; }
+  }
+
+  .stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .stat {
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
+    border-radius: 20px;
+    padding: 16px;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+
+  .stat small {
+    font-size: 11px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .stat h2 {
+    font-size: 28px;
+    margin-top: 6px;
+  }
+
+  .stat.last h2 {
+    color: var(--warn);
+  }
+
+  .stat.next h2 {
+    color: var(--ok);
+  }
+
+  .remind {
+    width: 100%;
+    padding: 16px;
+    font-size: 16px;
+    font-weight: 800;
+    color: #0f172a;
+    border: none;
+    border-radius: 18px;
+    cursor: pointer;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    box-shadow: 0 8px 24px rgba(34, 211, 238, 0.35);
+    transition: 0.2s;
+    margin-bottom: 16px;
+  }
+
+  .remind:hover {
+    transform: translateY(-2px);
+  }
+
+  .remind.on {
+    background: linear-gradient(90deg, var(--ok), #a3e635);
+  }
+
+  .alert {
+    padding: 14px;
+    border-radius: 16px;
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 16px;
+    background: rgba(251, 191, 36, 0.18);
+    border: 1px solid #fbbf24;
+    color: #fde68a;
+  }
+
+  .hidden {
+    display: none;
+  }
+
+  h3 {
+    font-size: 15px;
+    margin-bottom: 12px;
+  }
+
+  ul {
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 11px 4px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  li:last-child {
+    border-bottom: none;
+  }
+
+  li .tag {
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.12);
+    color: var(--muted);
+  }
+
+  li.passed {
+    opacity: 0.4;
+    text-decoration: line-through;
+  }
+
+  li.next {
+    color: var(--ok);
+  }
+
+  li.next .tag {
+    background: var(--ok);
+    color: #052e16;
+  }
+
+  li.final .tag {
+    background: rgba(251, 113, 133, 0.25);
+    color: var(--warn);
+  }
+</style>
+</head>
+<body>
+  <div class="app">
+    <div class="top">
+      <div>
+        <h1>🚌 Last Bus Alert</h1>
+        <p>Never miss your last bus again</p>
+      </div>
+      <div class="clock" id="clock">--:--</div>
+    </div>
+
+    <div class="glass">
+      <div class="route-row">
+        <select id="routeSelect"></select>
+      </div>
+    </div>
+
+    <div class="glass ring-wrap">
+      <div class="chip" id="chip">Loading</div>
+
+      <div class="ring">
+        <svg width="210" height="210" viewBox="0 0 210 210">
+          <defs>
+            <linearGradient id="grad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#22d3ee" />
+              <stop offset="100%" stop-color="#a78bfa" />
+            </linearGradient>
+          </defs>
+          <circle class="bg" cx="105" cy="105" r="90" />
+          <circle class="fg" id="ringFg" cx="105" cy="105" r="90" />
+        </svg>
+        <div class="center">
+          <small>Next bus in</small>
+          <div class="big" id="bigTime">--:--</div>
+          <div class="at" id="atTime">--</div>
+        </div>
+      </div>
+
+      <div class="road"><span class="bus">🚌</span></div>
+    </div>
+
+    <div class="stats">
+      <div class="stat next">
+        <small>Next Bus</small>
+        <h2 id="nextBus">--:--</h2>
+      </div>
+      <div class="stat last">
+        <small>Last Bus</small>
+        <h2 id="lastBus">--:--</h2>
+      </div>
+    </div>
+
+    <button id="remindBtn" class="remind">🔔 Remind me 10 min before</button>
+
+    <div id="alertBox" class="alert hidden"></div>
+
+    <div class="glass">
+      <h3>Today's Schedule</h3>
+      <ul id="busList"></ul>
+    </div>
+  </div>
+
+  <script>
+    // Unga route timings inga edit pannunga
+    const routes = {
+      "Town → College": ["07:30", "09:00", "11:15", "13:30", "16:45", "18:30"],
+      "College → Town": ["08:15", "10:00", "12:30", "15:00", "17:30", "19:15"],
+      "Bus Stand → Village": ["06:45", "08:00", "10:30", "13:00", "16:00", "18:45"]
+    };
+
+    const routeSelect = document.getElementById("routeSelect");
+    const clockEl = document.getElementById("clock");
+    const chipEl = document.getElementById("chip");
+    const ringFg = document.getElementById("ringFg");
+    const bigTime = document.getElementById("bigTime");
+    const atTime = document.getElementById("atTime");
+    const nextBusEl = document.getElementById("nextBus");
+    const lastBusEl = document.getElementById("lastBus");
+    const busListEl = document.getElementById("busList");
+    const remindBtn = document.getElementById("remindBtn");
+    const alertBox = document.getElementById("alertBox");
+
+    const CIRC = 565.5;
+    let reminderEnabled = false;
+    let notifiedFor = null;
+
+    Object.keys(routes).forEach(function (route) {
+      const option = document.createElement("option");
+      option.value = route;
+      option.textContent = route;
+      routeSelect.appendChild(option);
+    });
+
+    function pad(n) {
+      return String(n).padStart(2, "0");
+    }
+
+    function timeToDate(t) {
+      const p = t.split(":");
+      const d = new Date();
+      d.setHours(Number(p[0]), Number(p[1]), 0, 0);
+      return d;
+    }
+
+    function showAlert(message) {
+      alertBox.textContent = message;
+      alertBox.classList.remove("hidden");
+      clearTimeout(window.alertTimer);
+      window.alertTimer = setTimeout(function () {
+        alertBox.classList.add("hidden");
+      }, 8000);
+    }
+
+    function updateApp() {
+      const times = routes[routeSelect.value] || [];
+      const now = new Date();
+      clockEl.textContent = pad(now.getHours()) + ":" + pad(now.getMinutes());
+
+      const buses = times.map(function (t) {
+        return { time: t, date: timeToDate(t) };
+      });
+
+      const nextIndex = buses.findIndex(function (b) {
+        return b.date > now;
+      });
+      const nextBus = nextIndex >= 0 ? buses[nextIndex] : null;
+      const prevBus = nextIndex > 0 ? buses[nextIndex - 1] : null;
+      const lastBus = buses[buses.length - 1];
+
+      lastBusEl.textContent = lastBus ? lastBus.time : "--:--";
+
+      if (nextBus) {
+        const diff = nextBus.date - now;
+        const totalSec = Math.floor(diff / 1000);
+        const h = Math.floor(totalSec / 3600);
+        const m = Math.floor((totalSec % 3600) / 60);
+        const s = totalSec % 60;
+
+        bigTime.textContent = h > 0
+          ? h + ":" + pad(m) + ":" + pad(s)
+          : pad(m) + ":" + pad(s);
+        atTime.textContent = "Leaves at " + nextBus.time;
+        nextBusEl.textContent = nextBus.time;
+
+        const gap = prevBus ? (nextBus.date - prevBus.date) : 60 * 60000;
+        const ratio = Math.min(diff / gap, 1);
+        ringFg.style.strokeDashoffset = CIRC * (1 - ratio);
+
+        const minsLeft = diff / 60000;
+        if (minsLeft <= 10) {
+          chipEl.textContent = "⚠ Hurry up! Leaving soon";
+          chipEl.classList.add("urgent");
+        } else if (nextIndex === buses.length - 1) {
+          chipEl.textContent = "Last bus of the day";
+          chipEl.classList.add("urgent");
+        } else {
+          chipEl.textContent = "On time";
+          chipEl.classList.remove("urgent");
+        }
+
+        if (reminderEnabled && minsLeft <= 10 && minsLeft > 0 && notifiedFor !== nextBus.time) {
+          notifiedFor = nextBus.time;
+          const message = "🔔 " + routeSelect.value + " bus at " + nextBus.time +
+            " is leaving in " + Math.ceil(minsLeft) + " minutes!";
+          showAlert(message);
+          if ("Notification" in window && Notification.permission === "granted") {
+            new Notification("Last Bus Alert", { body: message });
+          }
+        }
+      } else {
+        bigTime.textContent = "Done";
+        atTime.textContent = "No more buses today";
+        nextBusEl.textContent = "--:--";
+        ringFg.style.strokeDashoffset = CIRC;
+        chipEl.textContent = "Service ended";
+        chipEl.classList.add("urgent");
+      }
+
+      busListEl.innerHTML = "";
+      buses.forEach(function (bus, i) {
+        const li = document.createElement("li");
+        const passed = bus.date < now;
+        const isNext = i === nextIndex;
+        const isFinal = i === buses.length - 1;
+
+        li.className = (passed ? "passed " : "") + (isNext ? "next " : "") + (isFinal ? "final" : "");
+
+        const t = document.createElement("span");
+        t.textContent = bus.time;
+
+        const tag = document.createElement("span");
+        tag.className = "tag";
+        tag.textContent = passed ? "Departed" : isNext ? "Next" : isFinal ? "Last" : "Scheduled";
+
+        li.appendChild(t);
+        li.appendChild(tag);
+        busListEl.appendChild(li);
+      });
+    }
+
+    remindBtn.addEventListener("click", function () {
+      reminderEnabled = true;
+      remindBtn.classList.add("on");
+      remindBtn.textContent = "✅ Reminder ON";
+
+      if (!("Notification" in window)) {
+        showAlert("Keep this tab open for in-page alerts.");
+        return;
+      }
+
+      Notification.requestPermission().then(function (permission) {
+        showAlert(permission === "granted"
+          ? "I'll alert you 10 minutes before the next bus."
+          : "Notifications blocked. In-page alert will still work.");
+      });
+    });
+
+    routeSelect.addEventListener("change", function () {
+      notifiedFor = null;
+      updateApp();
+    });
+
+    updateApp();
+    setInterval(updateApp, 1000);
+  </script>
+</body>
+</html>
